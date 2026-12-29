@@ -1,4 +1,6 @@
-"""FastAPI bridge. Fallback mode uses real Spring data without an AI model."""
+"""FastAPI bridge: Groq with a registered Spring tool, or explicit fallback."""
+import asyncio
+import os
 from pathlib import Path
 
 import httpx
@@ -7,9 +9,10 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
+from groq_adapter import answer_with_groq
 from tools import TOOL_REGISTRY, Profession, execute_tool
 
-app = FastAPI(title="Simultech Soft Skills", version="0.2.0")
+app = FastAPI(title="Simultech Soft Skills", version="0.3.0")
 frontend = Path(__file__).resolve().parent.parent / "frontend"
 app.mount("/static", StaticFiles(directory=frontend), name="static")
 
@@ -27,19 +30,26 @@ async def index():
     return FileResponse(frontend / "index.html")
 
 
-@app.get("/api/tools", summary="Registered tools (cloud AI is not connected)")
+@app.get("/api/tools", summary="Registered recommendation tool")
 async def registered_tools():
     return {
-        "mode": "fallback",
-        "ai_connected": False,
+        "configured_mode": "groq" if os.getenv("GROQ_API_KEY") else "fallback",
         "tools": [tool["definition"] for tool in TOOL_REGISTRY.values()],
     }
 
 
-@app.post("/api/chat", summary="Call Spring recommendation tool in fallback mode")
+@app.post("/api/chat", summary="Groq with Spring tool, or explicit fallback")
 async def chat(request: ChatRequest):
     if not request.message.strip():
         raise HTTPException(status_code=422, detail="Введите вопрос.")
+    fallback_reason = "Ключ Groq не настроен."
+    if os.getenv("GROQ_API_KEY"):
+        try:
+            async with asyncio.timeout(65):
+                return await answer_with_groq(request.message, request.profession)
+        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError, TimeoutError):
+            # Never return provider error text or authentication details.
+            fallback_reason = "Groq не вернул корректный ответ. Использованы данные Spring API."
     arguments = {"profession": request.profession}
     try:
         result = await execute_tool("recommend_soft_skills", arguments)
@@ -47,17 +57,13 @@ async def chat(request: ChatRequest):
         raise HTTPException(
             status_code=502, detail="Spring API недоступен или вернул некорректные данные."
         ) from exc
-
     lines = ["Резервный режим, без ИИ. Рекомендации из базы Spring API:"]
     for skill in result.skills:
-        methods = "; ".join(skill.trainingMethods)
-        lines.append(f"{skill.name} (важность {skill.importance}/5): {methods}")
+        lines.append(f"{skill.name} (важность {skill.importance}/5): " + "; ".join(skill.trainingMethods))
     if not result.skills:
         lines.append("Для этой профессии пока нет рекомендаций.")
     return {
-        "mode": "fallback",
-        "ai_connected": False,
+        "mode": "fallback", "ai_connected": False, "fallback_reason": fallback_reason,
         "tool": {"name": "recommend_soft_skills", "arguments": arguments, "source": "spring_api"},
-        "answer": "\n".join(lines),
-        "data": result.model_dump(),
+        "answer": "\n".join(lines), "data": result.model_dump(),
     }
