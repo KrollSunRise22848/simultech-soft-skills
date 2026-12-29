@@ -9,3 +9,4 @@ spring-api/target/
 spring-api/data/
 .idea/
 .vscode/
+.cache/

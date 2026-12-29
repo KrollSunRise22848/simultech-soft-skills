@@ -11,20 +11,20 @@
 - Начальные данные: spring-api/src/main/resources/data.sql.
 
 ## Текущее состояние
-Первый каркас проекта. Зависимости не установлены, приложение ещё не запускалось.
+Spring API собран и запущен на Java 17.0.12 и Maven 3.9.11. Проверен HTTP 200: пять навыков для product_manager из H2. FastAPI и чат пока не запускались.
 Резервный режим получает настоящие данные Spring API и явно помечает ответ:
 «Резервный режим, без ИИ». Пока поддерживается профессия product_manager.
 Облачный Groq Free (openai/gpt-oss-20b) запланирован, но ещё не подключён.
 Локальные модели и платные услуги не используются.
 
 ## Предварительные команды запуска
-Нужны Python 3.11+, Java 17+ и Maven. Наличие рабочих версий ещё предстоит проверить.
+Java 17 и Maven найдены на этом компьютере. Скрипт start-spring.ps1 использует их и хранит зависимости в .cache/maven. Python для следующего этапа ещё предстоит проверить.
 Команды выполнять позднее, на этапе запуска, в двух окнах PowerShell.
 
 Spring API:
 ```powershell
-cd D:\PM06\Simultech\spring-api
-mvn spring-boot:run
+cd D:\PM06\Simultech
+powershell -NoProfile -ExecutionPolicy Bypass -File .\start-spring.ps1
 ```
 
 FastAPI и страница чата:
