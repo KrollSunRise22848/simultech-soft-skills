@@ -1,0 +1,13 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #f1f5f9; color: #172033; font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 760px; margin: 40px auto; padding: 24px; background: white; border-radius: 16px; }
+h1 { color: #244bb5; margin-top: 0; }
+.notice { padding: 12px; background: #fff5d6; border-radius: 8px; }
+#messages { min-height: 100px; }
+.message { padding: 14px; background: #eef2ff; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.user { background: #edf7f1; }
+label { display: block; margin-top: 20px; }
+textarea { width: 100%; min-height: 90px; padding: 12px; font: inherit; }
+button { margin-top: 12px; padding: 10px 20px; border: 0; border-radius: 8px; background: #244bb5; color: white; font: inherit; cursor: pointer; }
+button:disabled { opacity: .6; cursor: wait; }
+@media (max-width: 800px) { main { margin: 12px; padding: 18px; } }
