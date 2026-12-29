@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
-from groq_adapter import answer_with_groq
+from groq_adapter import GroqError, answer_with_groq
 from tools import TOOL_REGISTRY, Profession, execute_tool
 
 app = FastAPI(title="Simultech Soft Skills", version="0.3.0")
@@ -47,7 +47,13 @@ async def chat(request: ChatRequest):
         try:
             async with asyncio.timeout(65):
                 return await answer_with_groq(request.message, request.profession)
-        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError, TimeoutError):
+        except GroqError as exc:
+            fallback_reason = str(exc) + " Использованы данные Spring API."
+        except (httpx.TimeoutException, TimeoutError):
+            fallback_reason = "Истекло время ожидания Groq. Использованы данные Spring API."
+        except httpx.RequestError:
+            fallback_reason = "Нет сетевого соединения с Groq. Использованы данные Spring API."
+        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
             # Never return provider error text or authentication details.
             fallback_reason = "Groq не вернул корректный ответ. Использованы данные Spring API."
     arguments = {"profession": request.profession}

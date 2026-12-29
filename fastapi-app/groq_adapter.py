@@ -10,6 +10,10 @@ MODEL = "openai/gpt-oss-20b"
 URL = "https://api.groq.com/openai/v1/chat/completions"
 
 
+class GroqError(RuntimeError):
+    pass
+
+
 async def answer_with_groq(question: str, profession: str) -> dict:
     key = os.environ.get("GROQ_API_KEY", "").strip()
     if not key:
@@ -27,7 +31,9 @@ async def answer_with_groq(question: str, profession: str) -> dict:
             response = await client.post(
                 URL, headers={"Authorization": "Bearer " + key}, json=payload
             )
-            response.raise_for_status()
+            if response.is_error:
+                stage = "tool_selection" if payload.get("tool_choice") != "none" else "final_answer"
+                raise GroqError(f"Groq HTTP {response.status_code}, stage={stage}.")
             return response.json()["choices"][0]["message"]
 
         first = await complete({
@@ -55,6 +61,8 @@ async def answer_with_groq(question: str, profession: str) -> dict:
         })
         final = await complete({
             "model": MODEL, "messages": messages,
+            "tools": [entry["definition"] for entry in TOOL_REGISTRY.values()],
+            "tool_choice": "none",
             "reasoning_effort": "low", "max_completion_tokens": 1800,
         })
         answer = final.get("content")
